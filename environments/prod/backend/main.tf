@@ -115,7 +115,7 @@ resource "google_service_networking_connection" "private_services" {
 resource "google_sql_database_instance" "mysql" {
   name                = "${var.name}-mysql"
   database_version    = "MYSQL_8_0"
-  deletion_protection = false
+  deletion_protection = true
 
   settings {
     edition                     = "ENTERPRISE"
@@ -123,7 +123,7 @@ resource "google_sql_database_instance" "mysql" {
     availability_type           = "ZONAL"
     disk_type                   = "PD_SSD"
     disk_size                   = 10
-    deletion_protection_enabled = false
+    deletion_protection_enabled = true
     user_labels                 = merge(var.tags, { environment = var.environment })
 
     ip_configuration {
@@ -134,6 +134,11 @@ resource "google_sql_database_instance" "mysql" {
 
     backup_configuration {
       enabled = true
+    }
+
+    final_backup_config {
+      enabled        = true
+      retention_days = 30
     }
   }
 

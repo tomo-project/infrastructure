@@ -74,7 +74,7 @@ Copy-Item environments/prod/backend/terraform.tfvars.example environments/prod/b
 | 리전 | 서울 (`asia-northeast3`) |
 | 백엔드 VM | Compute Engine `e2-standard-2` 1대, Balanced PD 40 GiB |
 | 네트워크 | 운영 전용 VPC, VM용 고정 공인 IPv4 1개 |
-| 데이터베이스 | Cloud SQL for MySQL `db-f1-micro`, SSD 10 GiB, 사설 IP, TLS 필수 |
+| 데이터베이스 | Cloud SQL for MySQL `db-f1-micro`, SSD 10 GiB, 사설 IP, TLS 필수, 삭제 보호 및 최종 백업 |
 
 ### 생성
 
@@ -118,7 +118,12 @@ terraform -chdir=environments/prod/backend plan
 
 ### 삭제
 
-VM 부팅 디스크와 Cloud SQL 데이터도 삭제되므로, 필요한 데이터를 백업하고 삭제 계획을 확인한 뒤 적용합니다.
+운영 DB를 폐기할 때만 코드 리뷰를 거쳐 Terraform과 GCP의 삭제 보호를 모두 해제하고, 최종 백업을 켠 상태로 이 변경을 먼저 적용합니다.
+
+- 운영 DB 보호 설정은 `deletion_protection`과 `settings.deletion_protection_enabled`
+- 삭제 워크플로는 보호 설정이 남아 있거나 최종 백업이 꺼져 있으면 리소스 삭제 전에 중단
+- Cloud SQL 최종 백업 보존 기간은 30일이며, 삭제 후에도 보존 기간 동안 백업 저장 비용 발생 가능
+- VM 부팅 디스크에서 보존할 데이터는 삭제 전 별도 백업
 
 ```powershell
 terraform -chdir=environments/prod/backend plan -destroy -out=destroy.tfplan
@@ -126,7 +131,7 @@ terraform -chdir=environments/prod/backend apply destroy.tfplan
 ```
 
 - Cloud SQL 삭제 후 Google Cloud 내부 리소스 보존으로 사설 서비스 연결과 VPC 삭제가 최대 4일 지연될 수 있음
-- `Producer services ... are still using this connection` 오류가 나오면 로컬 state를 유지하고 보존 기간이 지난 뒤 새 삭제 계획을 생성해 적용
+- `Producer services ... are still using this connection` 오류가 나오면 운영 state를 유지하고 보존 기간이 지난 뒤 새 삭제 계획을 생성해 적용
 
 [Google Cloud의 Private Services Access 삭제 안내](https://docs.cloud.google.com/vpc/docs/configure-private-services-access)
 

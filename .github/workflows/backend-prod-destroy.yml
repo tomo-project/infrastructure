@@ -62,6 +62,7 @@ jobs:
         uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
         with:
           terraform_version: "1.12.2"
+          terraform_wrapper: false
 
       - name: 🗑️ 삭제 계획 생성 및 적용
         env:
@@ -72,4 +73,16 @@ jobs:
           trap 'rm -f -- "$plan_file"' EXIT
           terraform init -input=false
           terraform plan -destroy -input=false -lock-timeout=5m -no-color -out="$plan_file"
+          if ! terraform show -json "$plan_file" | jq -e '
+            all(
+              .resource_changes[]? | select(.type == "google_sql_database_instance" and (.change.actions | index("delete")));
+              .change.before as $db |
+              $db.deletion_protection == false and
+              $db.settings[0].deletion_protection_enabled == false and
+              $db.settings[0].final_backup_config[0].enabled == true
+            )
+          ' >/dev/null; then
+            echo '::error::Cloud SQL 삭제 보호 해제와 최종 백업 활성화를 먼저 확인하세요.'
+            exit 1
+          fi
           terraform apply -input=false -lock-timeout=5m -no-color "$plan_file"

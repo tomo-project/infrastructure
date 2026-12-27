@@ -88,6 +88,11 @@ resource "google_compute_instance" "backend" {
     startup-script = replace(file("${path.module}/startup.sh"), "\r\n", "\n")
   }
 
+  service_account {
+    email  = "tomo-backend-vm@${var.project_id}.iam.gserviceaccount.com"
+    scopes = ["cloud-platform"]
+  }
+
   shielded_instance_config {
     enable_secure_boot = true
   }
@@ -124,6 +129,7 @@ resource "google_sql_database_instance" "mysql" {
     ip_configuration {
       ipv4_enabled    = false
       private_network = google_compute_network.backend.id
+      ssl_mode        = "ENCRYPTED_ONLY"
     }
 
     backup_configuration {

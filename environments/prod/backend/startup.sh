@@ -1,6 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
+cat >/usr/local/sbin/tomo-docker-bootstrap <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+
 export DEBIAN_FRONTEND=noninteractive
 
 if ! dpkg -s docker-ce docker-compose-plugin >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
@@ -29,3 +33,27 @@ fi
 
 systemctl enable --now docker.service
 docker compose version
+SCRIPT
+chmod 0755 /usr/local/sbin/tomo-docker-bootstrap
+
+cat >/etc/systemd/system/tomo-docker-bootstrap.service <<'UNIT'
+[Unit]
+Description=TOMO Docker installation
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tomo-docker-bootstrap
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=60s
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable tomo-docker-bootstrap.service
+systemctl start --no-block tomo-docker-bootstrap.service

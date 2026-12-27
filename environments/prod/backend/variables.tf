@@ -7,13 +7,17 @@ variable "environment" {
 variable "name" {
   description = "백엔드 인프라 리소스에 사용할 기본 이름입니다."
   type        = string
-  default     = "backend"
+  default     = "backend-prod"
 }
 
 variable "tags" {
   description = "태그 또는 라벨을 지원하는 백엔드 리소스에 적용할 공통 메타데이터입니다."
   type        = map(string)
-  default     = {}
+  default = {
+    environment = "prod"
+    managed_by  = "terraform"
+    service     = "backend"
+  }
 }
 
 variable "project_id" {

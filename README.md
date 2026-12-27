@@ -74,7 +74,7 @@ Copy-Item environments/prod/backend/terraform.tfvars.example environments/prod/b
 | 리전 | 서울 (`asia-northeast3`) |
 | 백엔드 VM | Compute Engine `e2-standard-2` 1대, Balanced PD 40 GiB |
 | 네트워크 | 운영 전용 VPC, VM용 고정 공인 IPv4 1개 |
-| 데이터베이스 | Cloud SQL for MySQL `db-f1-micro`, SSD 10 GiB, 사설 IP, TLS 필수, 삭제 보호 및 최종 백업 |
+| 데이터베이스 | Cloud SQL for MySQL 8.4 `db-f1-micro`, SSD 10 GiB, 사설 IP, TLS 필수, 삭제 보호 및 최종 백업 |
 
 ### 생성
 

@@ -114,7 +114,7 @@ resource "google_service_networking_connection" "private_services" {
 
 resource "google_sql_database_instance" "mysql" {
   name                = "${var.name}-mysql"
-  database_version    = "MYSQL_8_0"
+  database_version    = "MYSQL_8_4"
   deletion_protection = true
 
   settings {

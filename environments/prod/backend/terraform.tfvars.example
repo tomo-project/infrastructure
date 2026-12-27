@@ -5,3 +5,5 @@ tags = {
   managed_by  = "terraform"
   service     = "backend"
 }
+
+project_id = "your-gcp-project-id"

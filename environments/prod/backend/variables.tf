@@ -15,3 +15,25 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "project_id" {
+  description = "운영 백엔드 리소스를 생성할 GCP 프로젝트 ID"
+  type        = string
+}
+
+variable "zone" {
+  description = "서울 리전에서 Compute Engine VM을 생성할 영역"
+  type        = string
+  default     = "asia-northeast3-a"
+
+  validation {
+    condition     = can(regex("^asia-northeast3-[a-z]$", var.zone))
+    error_message = "서울 리전(asia-northeast3)의 영역을 지정해야 합니다."
+  }
+}
+
+variable "subnet_cidr" {
+  description = "운영 백엔드 서브넷에 할당할 IPv4 CIDR 범위"
+  type        = string
+  default     = "10.30.0.0/24"
+}

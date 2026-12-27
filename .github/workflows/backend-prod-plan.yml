@@ -1,0 +1,52 @@
+name: 🏗️ 운영 백엔드 Terraform 계획
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-prod-terraform
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: 🔍 운영 인프라 변경 계획
+    if: github.repository == 'tomo-project/infrastructure' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: backend-prod
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: environments/prod/backend
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_VAR_project_id: project-59340941-4698-4a72-82e
+
+    steps:
+      - name: 📥 소스 체크아웃
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: 🔐 GCP OIDC 인증
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          project_id: project-59340941-4698-4a72-82e
+          workload_identity_provider: projects/677889540031/locations/global/workloadIdentityPools/github-infrastructure/providers/github-main
+
+      - name: 🧰 Terraform CLI 준비
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: "1.12.2"
+
+      - name: 🔍 HCP Terraform 초기화 및 변경 계획 확인
+        env:
+          TF_TOKEN_app_terraform_io: ${{ secrets.TF_TOKEN_APP_TERRAFORM_IO }}
+        run: |
+          terraform init -input=false
+          terraform plan -input=false -no-color

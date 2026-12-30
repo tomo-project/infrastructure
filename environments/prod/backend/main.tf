@@ -7,6 +7,7 @@ resource "google_project_service" "required" {
   for_each = toset([
     "compute.googleapis.com",
     "iap.googleapis.com",
+    "logging.googleapis.com",
     "oslogin.googleapis.com",
     "servicenetworking.googleapis.com",
     "sqladmin.googleapis.com",
@@ -140,7 +141,54 @@ resource "google_sql_database_instance" "mysql" {
       enabled        = true
       retention_days = 30
     }
+
+    database_flags {
+      name  = "cloudsql_mysql_audit"
+      value = "ON"
+    }
   }
 
   depends_on = [google_service_networking_connection.private_services]
+}
+
+resource "google_project_iam_audit_config" "cloudsql_audit" {
+  project = var.project_id
+  service = "cloudsql.googleapis.com"
+
+  audit_log_config {
+    log_type = "ADMIN_READ"
+  }
+
+  audit_log_config {
+    log_type = "DATA_READ"
+  }
+
+  audit_log_config {
+    log_type = "DATA_WRITE"
+  }
+
+  depends_on = [google_project_service.required]
+}
+
+resource "google_logging_project_bucket_config" "audit_logs" {
+  project        = var.project_id
+  location       = "asia-northeast3"
+  bucket_id      = "${var.name}-audit-logs"
+  retention_days = 400
+  description    = "Cloud SQL MySQL 감사 로그 보관 버킷 (서울 리전, 400일)"
+
+  depends_on = [google_project_service.required]
+}
+
+resource "google_logging_project_sink" "audit_logs" {
+  name                   = "${var.name}-audit-logs"
+  project                = var.project_id
+  destination            = "logging.googleapis.com/projects/${var.project_id}/locations/asia-northeast3/buckets/${google_logging_project_bucket_config.audit_logs.bucket_id}"
+  filter                 = <<-EOT
+    resource.type="cloudsql_database"
+    logName="projects/${var.project_id}/logs/cloudaudit.googleapis.com%2Fdata_access"
+    protoPayload.serviceName="cloudsql.googleapis.com"
+    protoPayload.request.@type="type.googleapis.com/google.cloud.sql.audit.v1.MysqlAuditEntry"
+  EOT
+  unique_writer_identity = true
 }

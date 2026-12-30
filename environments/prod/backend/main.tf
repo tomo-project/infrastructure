@@ -219,11 +219,12 @@ resource "google_project_iam_audit_config" "storage_audit" {
 }
 
 resource "google_logging_project_bucket_config" "audit_logs" {
-  project        = var.project_id
-  location       = "asia-northeast3"
-  bucket_id      = "${var.name}-audit-logs"
-  retention_days = 400
-  description    = "Cloud SQL MySQL 감사 로그 보관 버킷 (서울 리전, 400일)"
+  project         = var.project_id
+  location        = "asia-northeast3"
+  bucket_id       = "${var.name}-audit-logs"
+  retention_days  = 400
+  deletion_policy = "ABANDON"
+  description     = "Cloud SQL MySQL 감사 로그 보관 버킷 (서울 리전, 400일)"
 
   depends_on = [google_project_service.required]
 }

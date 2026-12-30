@@ -125,6 +125,7 @@ terraform -chdir=environments/prod/backend plan
 - 운영 DB 보호 설정은 `deletion_protection`과 `settings.deletion_protection_enabled`
 - 삭제 워크플로는 보호 설정이 남아 있거나 최종 백업이 꺼져 있으면 리소스 삭제 전에 중단
 - Cloud SQL 최종 백업 보존 기간은 30일이며, 삭제 후에도 보존 기간 동안 백업 저장 비용 발생 가능
+- 감사 로그 버킷(`backend-prod-audit-logs`)은 `deletion_policy = "ABANDON"`으로 설정해 삭제 시 Terraform state에서만 분리되고 GCP에 유지되며, 추후 같은 이름으로 다시 관리할 때 `import` 필요
 - VM 부팅 디스크에서 보존할 데이터는 삭제 전 별도 백업
 
 ```powershell

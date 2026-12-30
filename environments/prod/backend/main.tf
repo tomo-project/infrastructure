@@ -181,15 +181,34 @@ resource "google_logging_project_bucket_config" "audit_logs" {
   depends_on = [google_project_service.required]
 }
 
-resource "google_logging_project_sink" "audit_logs" {
-  name                   = "${var.name}-audit-logs"
-  project                = var.project_id
-  destination            = "logging.googleapis.com/projects/${var.project_id}/locations/asia-northeast3/buckets/${google_logging_project_bucket_config.audit_logs.bucket_id}"
-  filter                 = <<-EOT
+locals {
+  mysql_audit_log_filter = <<-EOT
     resource.type="cloudsql_database"
     logName="projects/${var.project_id}/logs/cloudaudit.googleapis.com%2Fdata_access"
     protoPayload.serviceName="cloudsql.googleapis.com"
     protoPayload.request.@type="type.googleapis.com/google.cloud.sql.audit.v1.MysqlAuditEntry"
   EOT
+}
+
+resource "google_logging_project_sink" "audit_logs" {
+  name                   = "${var.name}-audit-logs"
+  project                = var.project_id
+  destination            = "logging.googleapis.com/projects/${var.project_id}/locations/asia-northeast3/buckets/${google_logging_project_bucket_config.audit_logs.bucket_id}"
+  filter                 = local.mysql_audit_log_filter
   unique_writer_identity = true
+}
+
+resource "google_logging_project_sink" "default" {
+  name        = "_Default"
+  project     = var.project_id
+  destination = "logging.googleapis.com/projects/${var.project_id}/locations/global/buckets/_Default"
+  filter      = "NOT LOG_ID(\"cloudaudit.googleapis.com/activity\") AND NOT LOG_ID(\"externalaudit.googleapis.com/activity\") AND NOT LOG_ID(\"cloudaudit.googleapis.com/system_event\") AND NOT LOG_ID(\"externalaudit.googleapis.com/system_event\") AND NOT LOG_ID(\"cloudaudit.googleapis.com/access_transparency\") AND NOT LOG_ID(\"externalaudit.googleapis.com/access_transparency\")"
+
+  exclusions {
+    name        = "exclude-${var.name}-mysql-audit-logs"
+    description = "서울 리전 전용 버킷(${var.name}-audit-logs)에 저장되는 Cloud SQL MySQL 감사 로그 중복 저장 제외"
+    filter      = local.mysql_audit_log_filter
+  }
+
+  depends_on = [google_logging_project_sink.audit_logs]
 }

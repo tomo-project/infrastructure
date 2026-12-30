@@ -11,6 +11,7 @@ resource "google_project_service" "required" {
     "oslogin.googleapis.com",
     "servicenetworking.googleapis.com",
     "sqladmin.googleapis.com",
+    "storage.googleapis.com",
   ])
 
   service            = each.value
@@ -171,6 +172,52 @@ resource "google_project_iam_audit_config" "cloudsql_audit" {
   depends_on = [google_project_service.required]
 }
 
+resource "google_storage_bucket" "profile_images" {
+  name                        = "${var.project_id}-${var.name}-profile-images"
+  project                     = var.project_id
+  location                    = "ASIA-NORTHEAST3"
+  storage_class               = "STANDARD"
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  force_destroy               = false
+  labels                      = merge(var.tags, { environment = var.environment })
+
+  versioning {
+    enabled = false
+  }
+
+  soft_delete_policy {
+    retention_duration_seconds = 0
+  }
+
+  depends_on = [google_project_service.required]
+}
+
+resource "google_storage_bucket_iam_member" "profile_images_vm" {
+  bucket = google_storage_bucket.profile_images.name
+  role   = "roles/storage.objectUser"
+  member = "serviceAccount:tomo-backend-vm@${var.project_id}.iam.gserviceaccount.com"
+}
+
+resource "google_project_iam_audit_config" "storage_audit" {
+  project = var.project_id
+  service = "storage.googleapis.com"
+
+  audit_log_config {
+    log_type = "ADMIN_READ"
+  }
+
+  audit_log_config {
+    log_type = "DATA_READ"
+  }
+
+  audit_log_config {
+    log_type = "DATA_WRITE"
+  }
+
+  depends_on = [google_project_service.required]
+}
+
 resource "google_logging_project_bucket_config" "audit_logs" {
   project        = var.project_id
   location       = "asia-northeast3"
@@ -188,6 +235,13 @@ locals {
     protoPayload.serviceName="cloudsql.googleapis.com"
     protoPayload.request.@type="type.googleapis.com/google.cloud.sql.audit.v1.MysqlAuditEntry"
   EOT
+
+  gcs_audit_log_filter = <<-EOT
+    resource.type="gcs_bucket"
+    logName="projects/${var.project_id}/logs/cloudaudit.googleapis.com%2Fdata_access"
+    protoPayload.serviceName="storage.googleapis.com"
+    resource.labels.bucket_name="${google_storage_bucket.profile_images.name}"
+  EOT
 }
 
 resource "google_logging_project_sink" "audit_logs" {
@@ -195,6 +249,14 @@ resource "google_logging_project_sink" "audit_logs" {
   project                = var.project_id
   destination            = "logging.googleapis.com/projects/${var.project_id}/locations/asia-northeast3/buckets/${google_logging_project_bucket_config.audit_logs.bucket_id}"
   filter                 = local.mysql_audit_log_filter
+  unique_writer_identity = true
+}
+
+resource "google_logging_project_sink" "gcs_audit_logs" {
+  name                   = "${var.name}-gcs-audit-logs"
+  project                = var.project_id
+  destination            = "logging.googleapis.com/projects/${var.project_id}/locations/asia-northeast3/buckets/${google_logging_project_bucket_config.audit_logs.bucket_id}"
+  filter                 = local.gcs_audit_log_filter
   unique_writer_identity = true
 }
 
@@ -210,5 +272,14 @@ resource "google_logging_project_sink" "default" {
     filter      = local.mysql_audit_log_filter
   }
 
-  depends_on = [google_logging_project_sink.audit_logs]
+  exclusions {
+    name        = "exclude-${var.name}-gcs-audit-logs"
+    description = "서울 리전 전용 버킷(${var.name}-audit-logs)에 저장되는 GCS 프로필 이미지 버킷 감사 로그 중복 저장 제외"
+    filter      = local.gcs_audit_log_filter
+  }
+
+  depends_on = [
+    google_logging_project_sink.audit_logs,
+    google_logging_project_sink.gcs_audit_logs,
+  ]
 }

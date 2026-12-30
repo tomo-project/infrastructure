@@ -75,7 +75,8 @@ Copy-Item environments/prod/backend/terraform.tfvars.example environments/prod/b
 | 백엔드 VM | Compute Engine `e2-standard-2` 1대, Balanced PD 40 GiB |
 | 네트워크 | 운영 전용 VPC, VM용 고정 공인 IPv4 1개 |
 | 데이터베이스 | Cloud SQL for MySQL 8.4 `db-f1-micro`, SSD 10 GiB, 사설 IP, TLS 필수, 삭제 보호 및 최종 백업, 감사 플러그인(`cloudsql_mysql_audit=ON`) |
-| 감사 로그 | Cloud Logging 버킷(서울 리전 `asia-northeast3`, 400일 보관), Cloud SQL Data Access 감사 로그 수집 및 싱크 연결 |
+| 프로필 이미지 저장소 | GCS 버킷(`asia-northeast3`, `STANDARD`), 균일한 버킷 수준 액세스, 공개 액세스 차단, `tomo-backend-vm`에 버킷 범위 `Storage Object User` 권한, 버전 관리 및 Soft Delete 비활성화, `force_destroy=false` |
+| 감사 로그 | Cloud Logging 버킷(서울 리전 `asia-northeast3`, 400일 보관), Cloud SQL·GCS Data Access 감사 로그 수집 및 싱크 연결(`_Default` 중복 저장 제외) |
 
 ### 생성
 
@@ -95,7 +96,7 @@ terraform -chdir=environments/prod/backend plan
 ```
 
 - 생성 대상 확인 후 `terraform -chdir=environments/prod/backend apply` 실행
-- 백엔드 저장소의 배포에 사용할 출력값은 `backend_public_ip`와 `mysql_private_ip`
+- 백엔드 저장소의 배포에 사용할 출력값은 `backend_public_ip`, `mysql_private_ip`, `profile_images_bucket_name`
 - VM SSH 접속에 필요한 권한은 IAP 및 OS Login
 
 ### VM 초기 설정

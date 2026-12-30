@@ -134,7 +134,8 @@ resource "google_sql_database_instance" "mysql" {
     }
 
     backup_configuration {
-      enabled = true
+      enabled  = true
+      location = "asia-northeast3"
     }
 
     final_backup_config {
